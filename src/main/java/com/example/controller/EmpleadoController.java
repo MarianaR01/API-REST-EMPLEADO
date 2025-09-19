@@ -15,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.example.entities.Empleado;
 import com.example.services.EmpleadoService;
 
+import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -63,6 +65,7 @@ public class EmpleadoController {
     }
 
     @PostMapping
+    @Transactional
     public ResponseEntity<Map<String, Object>> saveEmpleado(@Valid @RequestBody Empleado empleado, BindingResult results) {
         
         ResponseEntity<Map<String, Object>> responseEntity = null;
@@ -102,6 +105,41 @@ public class EmpleadoController {
         }
         
         return responseEntity;
+    }
+    
+    @GetMapping("/{id}")
+    public ResponseEntity<Map<String, Object>> findEmpleadoById(@PathVariable Integer id) {
+
+        ResponseEntity<Map<String, Object>> responseEntity = null;
+        var responseAsMap = new HashMap<String, Object>();
+
+        try {
+            
+            Empleado empleado = empleadoService.findById(id);
+            if (empleado != null) {
+
+                String successMessage = "Se ha encontrado el empleado con id " + id;
+                responseAsMap.put("mensaje", successMessage);
+                responseAsMap.put("empleado", empleado);
+                responseEntity = new ResponseEntity<Map<String,Object>>(responseAsMap, HttpStatus.OK);
+                
+            } else {
+
+                String notFoundMessage = "El empleado con id " + id + ", no ha sido encontrado";
+                responseAsMap.put("mensaje", notFoundMessage);
+                responseEntity = new ResponseEntity<Map<String,Object>>(responseAsMap, HttpStatus.NOT_FOUND);
+                
+            }
+        } catch (DataAccessException e) {
+            
+            String errorMessage = "Error grave y la causa mas probable es: " + e.getMostSpecificCause().getMessage();
+
+            responseAsMap.put("mensaje", errorMessage);
+            responseEntity = new ResponseEntity<Map<String,Object>>(responseAsMap, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+
+        return responseEntity;
+
     }
     
 }
