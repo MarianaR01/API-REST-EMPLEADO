@@ -1,5 +1,6 @@
 package com.example.controller;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -14,19 +15,25 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.ObjectError;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.example.entities.Empleado;
+import com.example.entities.model.FileUploadResponse;
 import com.example.services.EmpleadoService;
+import com.example.utilities.FileUploadUtil;
 
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
 
@@ -36,6 +43,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 public class EmpleadoController {
 
     private final EmpleadoService empleadoService;
+    private final FileUploadUtil fileUploadUtil;
 
     @GetMapping
     public ResponseEntity<List<Empleado>> findAll(
@@ -64,9 +72,9 @@ public class EmpleadoController {
         return new ResponseEntity<>(empleados, HttpStatus.OK);
     }
 
-    @PostMapping
+    @PostMapping (consumes = "multipart/form-data")
     @Transactional
-    public ResponseEntity<Map<String, Object>> saveEmpleado(@Valid @RequestBody Empleado empleado, BindingResult results) {
+    public ResponseEntity<Map<String, Object>> saveEmpleado(@Valid @RequestPart Empleado empleado, BindingResult results, @RequestPart(name = "file", required = false) MultipartFile file) throws IOException {
         
         ResponseEntity<Map<String, Object>> responseEntity = null;
 
@@ -86,6 +94,18 @@ public class EmpleadoController {
             responseEntity = new ResponseEntity<Map<String, Object>>(responseAsMap, HttpStatus.BAD_REQUEST);
 
             return responseEntity;
+            
+        }
+
+        if (!file.isEmpty()) {
+
+            String fileCode = fileUploadUtil.saveFile(file.getOriginalFilename(), file);
+
+            empleado.setImagenEmpleado(fileCode + "-" + file.getOriginalFilename());
+
+            FileUploadResponse fileUploadResponse = new FileUploadResponse(fileCode + "-" + file.getOriginalFilename(), "/empleado/fileDownload/" + fileCode, file.getSize());
+
+            responseAsMap.put("Informacion de la imagen", fileUploadResponse);
             
         }
 
@@ -142,4 +162,76 @@ public class EmpleadoController {
 
     }
     
+    @PutMapping("/{id}")
+       @Transactional
+       public ResponseEntity<Map<String, Object>> updateEmpleado(@Valid @RequestBody Empleado empleado, BindingResult results, @PathVariable Integer id) {
+
+        ResponseEntity<Map<String, Object>> responseEntity = null;
+
+        Map<String, Object> responseAsMap = new HashMap<>();
+
+        if (results.hasErrors()) {
+
+            List<ObjectError> objectErrors = results.getAllErrors();
+
+            List<String> mensajeError = new ArrayList<>();
+
+            objectErrors.stream().forEach(objectError -> mensajeError.add(objectError.getDefaultMessage()));
+
+            responseAsMap.put("errores", mensajeError);
+            responseAsMap.put("empleado", empleado);
+
+            responseEntity = new ResponseEntity<Map<String, Object>>(responseAsMap, HttpStatus.BAD_REQUEST);
+
+            return responseEntity;
+            
+        }
+
+         try {
+
+            empleado.setId(id);
+            Empleado empleadoModificado = empleadoService.save(empleado);
+            String mensaje = "El empleado ha sido modificado exitosamente";
+            responseAsMap.put("mensaje", mensaje);
+            responseAsMap.put("empleado", empleadoModificado);
+            responseEntity = new ResponseEntity<Map<String, Object>>(responseAsMap, HttpStatus.OK);
+
+         } catch (DataAccessException e) {
+
+            String errorMessage = "El empleado no se ha podido modificar y la causa mas probable " + e.getMostSpecificCause();
+            responseAsMap.put("error", errorMessage);
+            responseEntity = new ResponseEntity<Map<String, Object>>(responseAsMap, HttpStatus.INTERNAL_SERVER_ERROR);
+
+         }
+
+        return responseEntity;
+
+     }
+
+     @DeleteMapping("/{id}")
+     @Transactional
+     public ResponseEntity<Map<String, Object>> deleteEmpleado(@PathVariable Integer id){
+
+        ResponseEntity<Map<String, Object>> responseEntity = null;
+        var responseAsMap = new HashMap<String, Object>();
+
+        try {
+            
+            empleadoService.delete(empleadoService.findById(id));
+            String successMessage = "El empleado con id " + id + ", ha sido eliminado";
+            responseAsMap.put("mensaje", successMessage);
+            responseEntity = new ResponseEntity<Map<String,Object>>(responseAsMap, HttpStatus.OK);
+
+        } catch (DataAccessException e) {
+            
+            String errorMessage = "No ha podido ser eliminado el empleado cuyo id es: " + id + ", siendo la causa mas probable: " + e.getMostSpecificCause().getMessage();
+            responseAsMap.put("mensaje", errorMessage);
+            responseEntity = new ResponseEntity<Map<String,Object>>(responseAsMap, HttpStatus.INTERNAL_SERVER_ERROR);
+
+        }
+
+        return responseEntity;
+
+     }
+
 }

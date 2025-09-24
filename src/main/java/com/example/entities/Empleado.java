@@ -84,4 +84,6 @@ public class Empleado implements Serializable{
     @Builder.Default
     private List<Correo> correos = new ArrayList<>();
 
+    private String imagenEmpleado;
+
 }
