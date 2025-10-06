@@ -1,4 +1,4 @@
-package com.example.entities.model;
+package com.example.model;
 
 public enum Genero {
 

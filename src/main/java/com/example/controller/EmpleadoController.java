@@ -16,6 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.example.entities.Empleado;
-import com.example.entities.model.FileUploadResponse;
+import com.example.model.FileUploadResponse;
 import com.example.services.EmpleadoService;
 import com.example.utilities.FileDownloadUtil;
 import com.example.utilities.FileUploadUtil;
@@ -51,6 +52,7 @@ public class EmpleadoController {
     private final FileDownloadUtil fileDownloadUtil;
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN') or hasRole('USER')")
     public ResponseEntity<List<Empleado>> findAll(
             @RequestParam(name = "page", required = false) Integer page,
             @RequestParam(name = "size", required = false) Integer size,
@@ -79,6 +81,7 @@ public class EmpleadoController {
 
     @PostMapping (consumes = "multipart/form-data")
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Map<String, Object>> saveEmpleado(@Valid @RequestPart Empleado empleado, BindingResult results, @RequestPart(name = "file", required = false) MultipartFile file) throws IOException {
         
         ResponseEntity<Map<String, Object>> responseEntity = null;
@@ -133,6 +136,7 @@ public class EmpleadoController {
     }
     
     @GetMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('USER')")
     public ResponseEntity<Map<String, Object>> findEmpleadoById(@PathVariable Integer id) {
 
         ResponseEntity<Map<String, Object>> responseEntity = null;
@@ -168,7 +172,8 @@ public class EmpleadoController {
     }
     
     @PutMapping("/{id}")
-       @Transactional
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
        public ResponseEntity<Map<String, Object>> updateEmpleado(@Valid @RequestBody Empleado empleado, BindingResult results, @PathVariable Integer id) {
 
         ResponseEntity<Map<String, Object>> responseEntity = null;
@@ -215,6 +220,7 @@ public class EmpleadoController {
 
      @DeleteMapping("/{id}")
      @Transactional
+     @PreAuthorize("hasRole('ADMIN')")
      public ResponseEntity<Map<String, Object>> deleteEmpleado(@PathVariable Integer id){
 
         ResponseEntity<Map<String, Object>> responseEntity = null;
@@ -240,6 +246,7 @@ public class EmpleadoController {
      }
 
      @GetMapping("/fileDownload/{fileCode}")
+     @PreAuthorize("hasRole('ADMIN') or hasRole('USER')")
      public ResponseEntity<?> downloadFile(@PathVariable String fileCode) {
 
         Resource resource = null;
